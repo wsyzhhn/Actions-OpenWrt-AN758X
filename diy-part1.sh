@@ -25,6 +25,7 @@ ADD_AIROHA_NPU=true # luci-app-airoha-npu：Airoha SoC 状态页（NPU/CPU/Frame
 ADD_FLUENT=false        # luci-theme-fluent：Fluent 2 风格主题
 ADD_FLUENT_LITE=false  # luci-theme-fluent-lite：轻量版（与 fluent 互斥，二选一）
 ADD_FLUENT_DASH=false  # luci-mod-fluentdashboard：可选状态概览卡片
+ADD_VANTAGE=true       # luci-theme-vantage + luci-app-vantage：主题 + 登录后仪表盘
 ADD_PASSWALL=true      # luci-app-passwall（只用 feeds 的依赖包）
 ADD_OPENCLASH=true     # luci-app-openclash ⚠ 依赖 Ruby/Rust，编译极慢
 ADD_MOSDNS=true        # luci-app-mosdns（本体只用 feeds 的 mosdns）
@@ -381,6 +382,28 @@ if [ "$ADD_FLUENT" = "true" ] || [ "$ADD_FLUENT_LITE" = "true" ] || [ "$ADD_FLUE
   rm -rf "$FLUENT_TMP"
 fi
 
+# --- Vantage：主题 + 实时仪表盘 ---
+# 上游仓库根目录直接包含 luci-theme-vantage/ 与 luci-app-vantage/，
+# 两个包均为独立 LuCI 包；分别复制到 package/custom，避免把整个 monorepo 当成一个包。
+# 上游支持 OpenWrt 25.12；新装时主题安装脚本会切换到 Vantage，仪表盘作为登录落地页。
+if [ "$ADD_VANTAGE" = "true" ]; then
+  VANTAGE_TMP="$(mktemp -d)/vantage"
+  if ! clone https://github.com/anothaDev/luci-theme-vantage "$VANTAGE_TMP" main; then
+    echo "::error::Vantage 仓库拉取失败，主题和仪表盘无法进入固件"
+    exit 1
+  fi
+  for p in luci-theme-vantage luci-app-vantage; do
+    if [ ! -f "$VANTAGE_TMP/$p/Makefile" ]; then
+      echo "::error::Vantage 上游结构变化：缺少 $p/Makefile"
+      exit 1
+    fi
+    rm -rf "$PKG_DIR/$p"
+    cp -a "$VANTAGE_TMP/$p" "$PKG_DIR/$p"
+    echo "✅ 已拷贝: $p (版本 $(grep -m1 '^PKG_VERSION' "$PKG_DIR/$p/Makefile" 2>/dev/null | sed 's/PKG_VERSION:=//'))"
+  done
+  rm -rf "$VANTAGE_TMP"
+fi
+
 if [ "$ADD_EASYTIER" = "true" ]; then
   clone https://github.com/EasyTier/luci-app-easytier "$PKG_DIR/luci-app-easytier" main
 fi
@@ -585,6 +608,7 @@ if [ -n "$(ls -A "$PKG_DIR" 2>/dev/null)" ]; then
 
   # 与 configs/*.config 里 =y 的包一一对应；没进索引的会被 defconfig 静默剔除。
   [ "$ADD_FLUENT"    = "true" ] && REQUIRED="$REQUIRED luci-theme-fluent"
+  [ "$ADD_VANTAGE"   = "true" ] && REQUIRED="$REQUIRED luci-theme-vantage luci-app-vantage"
   [ "$ADD_OPENCLASH" = "true" ] && REQUIRED="$REQUIRED luci-app-openclash"
   [ "$ADD_PASSWALL"  = "true" ] && REQUIRED="$REQUIRED luci-app-passwall"
   [ "$ADD_MOSDNS"    = "true" ] && REQUIRED="$REQUIRED luci-app-mosdns"
