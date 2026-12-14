@@ -402,6 +402,26 @@ if [ "$ADD_VANTAGE" = "true" ]; then
     echo "✅ 已拷贝: $p (版本 $(grep -m1 '^PKG_VERSION' "$PKG_DIR/$p/Makefile" 2>/dev/null | sed 's/PKG_VERSION:=//'))"
   done
   rm -rf "$VANTAGE_TMP"
+
+  # 将 Vantage 25.12 APK 仓库签名公钥写入固件信任目录。
+  # 固定 SHA-256，防止下载到被替换的公钥；不关闭 APK 签名验证。
+  VANTAGE_KEY_TMP="$(mktemp)"
+  if ! curl -fsSL --retry 3 --max-time 60 \
+       https://anothadev.github.io/luci-theme-vantage/vantage-signing.pem \
+       -o "$VANTAGE_KEY_TMP"; then
+    echo "::error::Vantage APK 签名公钥下载失败"
+    rm -f "$VANTAGE_KEY_TMP"
+    exit 1
+  fi
+  echo "c8a6c83eeb49ca2407932fb5e95785776128cef87db75ebaea0fe4171eee2157  $VANTAGE_KEY_TMP" | sha256sum -c - || {
+    echo "::error::Vantage APK 签名公钥 SHA-256 校验失败"
+    rm -f "$VANTAGE_KEY_TMP"
+    exit 1
+  }
+  mkdir -p files/etc/apk/keys
+  install -m 0644 "$VANTAGE_KEY_TMP" files/etc/apk/keys/vantage-signing.pem
+  rm -f "$VANTAGE_KEY_TMP"
+  echo "✅ Vantage APK 签名公钥已加入固件 /etc/apk/keys/"
 fi
 
 if [ "$ADD_EASYTIER" = "true" ]; then
