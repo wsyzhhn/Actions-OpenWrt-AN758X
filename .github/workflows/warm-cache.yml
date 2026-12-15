@@ -28,7 +28,7 @@ on:
       source:
         description: '编译源码仓库（需与主流程一致，否则前缀对不上）'
         required: true
-        default: 'pbs05/ponwrt'
+        default: 'fork'
         type: choice
         options:
           - pbs05/ponwrt
