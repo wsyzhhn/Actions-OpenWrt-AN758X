@@ -12,20 +12,34 @@ PKG_DIR="package/custom"
 mkdir -p "$PKG_DIR"
 
 # ---------------------------------------------------------
+# 本 CI 仓库根目录（脚本随 checkout 一起下来，workflow 用绝对路径调用）
+# 预编译 / 本地维护的包放在 packages/ 下，由下面 ADD_XXEASYMESH 那段拷进 package/custom。
+REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
+# ---------------------------------------------------------
 # ttyd 兼容性 A/B：暂时将 libwebsockets 固定到 4.5.8
-# 目的：验证 ttyd 1.7.7 在 LWS 5.1.0 下启动即退出的问题是否由
-# LWS 版本变化引起。只改 packages feed 中这一份 Makefile，
-# 不回退整个 packages feed，也不改 ttyd 源码或其他插件。
-# 上游 4.5.8 的源码 SHA256 / 包 ABI 由该版本 Makefile 管理。
+# 只修改 packages feed 中这一份 Makefile，用于验证 5.1.0 是否为触发因素。
+# 不回退整个 packages feed，不改 ttyd 源码或其他插件。
 # ---------------------------------------------------------
 LWS_MK="feeds/packages/libs/libwebsockets/Makefile"
 if [ ! -f "$LWS_MK" ]; then
   echo "::error::找不到 $LWS_MK，无法执行 libwebsockets 版本对照"
   exit 1
 fi
-if ! grep -q '^PKG_VERSION:=5\.1\.0# 本 CI 仓库根目录（脚本随 checkout 一起下来，workflow 用绝对路径调用）
-# 预编译 / 本地维护的包放在 packages/ 下，由下面 ADD_XXEASYMESH 那段拷进 package/custom。
-REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
+if ! grep -Fq "PKG_VERSION:=5.1.0" "$LWS_MK"; then
+  echo "::error::libwebsockets 当前版本不是预期的 5.1.0，拒绝盲目覆盖"
+  grep -E "^(PKG_VERSION|PKG_RELEASE|PKG_HASH|.*ABI_VERSION)" "$LWS_MK" || true
+  exit 1
+fi
+sed -i \
+  -e "s/^PKG_VERSION:=5.1.0$/PKG_VERSION:=4.5.8/" \
+  -e "s/^PKG_RELEASE:=1$/PKG_RELEASE:=2/" \
+  -e "s/^PKG_HASH:=.*/PKG_HASH:=b6ade658f4af3a823d0dc806ae5ef0623f0f4f5e2aeb895a0f77c4783840c30e/" \
+  -e "/^  ABI_VERSION:=23$/d" \
+  -e "/^CMAKE_BINARY_SUBDIR:=build$/d" \
+  "$LWS_MK"
+echo "===== libwebsockets 对照版本 ====="
+grep -E "^(PKG_VERSION|PKG_RELEASE|PKG_HASH|  ABI_VERSION|CMAKE_BINARY_SUBDIR)" "$LWS_MK" || true
+echo "=================================="
 # ---------------------------------------------------------
 # 插件开关
 # ⚠ 关掉某个开关，defconfig 会把 config 里对应的 =y 静默剔除 —— 两处必须一起改。
