@@ -43,7 +43,11 @@ OpenWrt issue: https://github.com/openwrt/packages/issues/31418
    for (int i = 0; i < sig_count; i++) {
      uv_signal_stop(&signals[i]);
 TTYD_PATCH
-  if grep -q '^PKG_RELEASE:=1
+  if grep -q '^PKG_RELEASE:=1$' "$TTYD_FEED_DIR/Makefile"; then
+    sed -i 's/^PKG_RELEASE:=1$/PKG_RELEASE:=2/' "$TTYD_FEED_DIR/Makefile"
+  fi
+fi
+
 # 本 CI 仓库根目录（脚本随 checkout 一起下来，workflow 用绝对路径调用）
 # 预编译 / 本地维护的包放在 packages/ 下，由下面 ADD_XXEASYMESH 那段拷进 package/custom。
 REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
