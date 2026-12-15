@@ -1,0 +1,26 @@
+name: Validate DIY shell syntax
+
+on:
+  push:
+    branches:
+      - wsyzhhn-patch-2
+    paths:
+      - diy-part1.sh
+      - .github/workflows/validate-diy-shell.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Check diy-part1.sh syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n diy-part1.sh
+          echo "PASS: diy-part1.sh syntax is valid"
