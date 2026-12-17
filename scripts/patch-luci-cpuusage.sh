@@ -10,8 +10,8 @@ NEW_FIX="popen('sh /sbin/cpuusage')"
 NEW_CALL="${NEW_FIX};"
 
 if ! cd "$PONWRT_DIR" 2>/dev/null; then
-	echo "::warning::PONWRT_DIR 无效（$PONWRT_DIR），跳过 CPU 使用率行定制"
-	exit 0
+	echo "::error::PONWRT_DIR 无效（$PONWRT_DIR）"
+	exit 1
 fi
 
 echo "=========================================="
@@ -19,9 +19,8 @@ echo "概览页 CPU 使用率行：改指 /sbin/cpuusage"
 echo "=========================================="
 
 if [ ! -f files/sbin/cpuusage ]; then
-	echo "::warning::files/sbin/cpuusage 不存在（files/ 还没被拷进源码树？）"
-	echo "::warning::跳过补丁，概览页「CPU 使用率（%）」维持原始显示"
-	exit 0
+	echo "::error::files/sbin/cpuusage 不存在；检查 workflow 的 files overlay 合并步骤"
+	exit 1
 fi
 echo "✅ 数据源: files/sbin/cpuusage  ->  /sbin/cpuusage"
 
@@ -31,9 +30,8 @@ while IFS= read -r f; do
 done < <(find -L feeds package -type f -path '*rpcd/ucode/luci' 2>/dev/null | sort)
 
 if [ "${#TARGETS[@]}" -eq 0 ]; then
-	echo "::warning::feeds/ 下找不到 *rpcd/ucode/luci（LuCI 版本 / fork 不同？）"
-	echo "::warning::概览页「CPU 使用率（%）」维持原始显示（单个总占用率）"
-	exit 0
+	echo "::error::feeds/ 和 package/ 下均找不到 rpcd/ucode/luci；无法安全修改概览页 CPU RPC"
+	exit 1
 fi
 
 patched=0
