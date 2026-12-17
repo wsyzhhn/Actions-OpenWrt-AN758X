@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
 #
-set -uo pipefail
+set -euo pipefail
 
 PONWRT_DIR="${PONWRT_DIR:-.}"
 
@@ -28,7 +28,7 @@ echo "✅ 数据源: files/sbin/cpuusage  ->  /sbin/cpuusage"
 TARGETS=()
 while IFS= read -r f; do
 	[ -n "$f" ] && TARGETS+=("$f")
-done < <(find -L feeds -type f -path '*rpcd/ucode/luci' 2>/dev/null | sort)
+done < <(find -L feeds package -type f -path '*rpcd/ucode/luci' 2>/dev/null | sort)
 
 if [ "${#TARGETS[@]}" -eq 0 ]; then
 	echo "::warning::feeds/ 下找不到 *rpcd/ucode/luci（LuCI 版本 / fork 不同？）"
@@ -52,9 +52,8 @@ for f in "${TARGETS[@]}"; do
 	fi
 
 	if ! grep -qF "$OLD_FIX" "$f"; then
-		echo "::warning::$f 里有 getCPUUsage，但没有预期的 top 命令行，未改动"
-		echo "          （上游改了实现？请同步本脚本的 OLD_FIX/NEW_FIX）"
-		continue
+		echo "::error::$f 里有 getCPUUsage，但没有预期的 top 命令行；拒绝静默跳过"
+		exit 1
 	fi
 
 	echo "  目标: $f"
@@ -67,13 +66,14 @@ for f in "${TARGETS[@]}"; do
 		echo "  ✅ 已改指"
 		patched=$((patched + 1))
 	else
-		echo "::warning::替换没有生效: $f"
+		echo "::error::替换没有生效: $f"
+		exit 1
 	fi
 done
 
 if [ "$patched" -eq 0 ]; then
-	echo "::warning::没有任何目标被改动，概览页 CPU 行维持原始显示"
-	exit 0
+	echo "::error::没有任何 LuCI RPC 目标被修补，拒绝生成 CPU 显示未修复的固件"
+	exit 1
 fi
 
 echo "------------------------------------------"
