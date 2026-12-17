@@ -668,21 +668,13 @@ jobs:
             echo "已裁剪为: CONFIG_TARGET_DEVICE_airoha_${SOC}_DEVICE_${PROFILE}=y"
           fi
 
-      # diy-part2.sh：时区 + 固件版本后缀，加密可选包也在这里注入。
-      # 必须早于 defconfig，否则写进 .config 的符号会被重新展开覆盖。
-      - name: Set timezone to China (diy-part2.sh)
+      # 恢复 qwe-qaq/ponwrt:master 原始构建基线：不执行本仓库后来追加的 DIY2 定制。
+      # CPU 概览、温度、时区、固件描述和可选 crypto 补丁全部不注入。
+      - name: Skip custom DIY part2 (upstream defaults)
         run: |
-          cd "$BUILD_ROOT/openwrt"
-          chmod +x "$GITHUB_WORKSPACE/$DIY_P2_SH"
-          FW_AUTHOR="$FW_AUTHOR" FW_BUILD_TIME="$FW_BUILD_TIME" FW_DESC_SUFFIX="$FW_DESC_SUFFIX" \
-          WIFI_5G_COUNTRY="$WIFI_5G_COUNTRY" WIFI_5G_CHANNEL="$WIFI_5G_CHANNEL" \
-          WIFI_5G_HTMODE="$WIFI_5G_HTMODE" WIFI_5G_FALLBACK="$WIFI_5G_FALLBACK" \
-            "$GITHUB_WORKSPACE/$DIY_P2_SH"
-
-          # 期望值先记下，defconfig 之后回来对照
-          echo "WANT_ARM64CE=${OPT_CRYPTO_ARM64CE}" >> "$GITHUB_ENV"
-          echo "WANT_CHACHA=${OPT_CRYPTO_CHACHA}"   >> "$GITHUB_ENV"
-          echo "WANT_EIP93=${OPT_CRYPTO_EIP93}"     >> "$GITHUB_ENV"
+          echo "WANT_ARM64CE=0" >> "$GITHUB_ENV"
+          echo "WANT_CHACHA=0" >> "$GITHUB_ENV"
+          echo "WANT_EIP93=0" >> "$GITHUB_ENV"
 
       # 用 runner 预装的 Go/Rust 替代源码编译（prebuilt_host=true）。
       # 必须在 defconfig 之前 —— 脚本写进 .config 的项要由 defconfig 展开。
