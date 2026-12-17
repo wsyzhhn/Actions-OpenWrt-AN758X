@@ -66,6 +66,20 @@ fi
 
 # ---------------------------------------------------------
 # 4. 5G WiFi：CN / auto / HE160
+# 仅有 MT7916 无线硬件的机型执行；无 WiFi 的 HG5382A 不生成无线初始化脚本，
+# 也不强制加入 iw，避免把无线依赖塞进无无线设备。
+# ---------------------------------------------------------
+case "${PROFILE:-}" in
+  fiberhome_hg5585f-cu|fiberhome_hg5585f-ct)
+    HAS_WIFI=1
+    ;;
+  *)
+    HAS_WIFI=0
+    ;;
+esac
+
+if [ "$HAS_WIFI" = "1" ]; then
+
 # 两层：编译期改 detect 脚本默认值（best effort，路径各版本不同）；
 # 运行期用 uci-defaults 首启强制刷（主要手段，保留配置升级也生效）。
 # ---------------------------------------------------------
@@ -174,6 +188,11 @@ if [ -f .config ]; then
   fi
 fi
 
+else
+  rm -f files/etc/uci-defaults/96-wifi-5g-cn
+  echo "ℹ PROFILE=${PROFILE:-unknown}：无 WiFi，跳过 5G 默认值和 iw 依赖"
+fi
+
 # ---------------------------------------------------------
 # 5. 概览页「CPU 使用率」行：USR/SYS + 每核明细
 # 只把 popen("top -n1") 改指到 files/sbin/cpuusage，前端与 ACL 不动。
@@ -181,9 +200,10 @@ fi
 # ---------------------------------------------------------
 PATCH_CPUUSAGE="$(dirname "$0")/scripts/patch-luci-cpuusage.sh"
 if [ -f "$PATCH_CPUUSAGE" ]; then
-  PONWRT_DIR=. bash "$PATCH_CPUUSAGE" || true
+  PONWRT_DIR=. bash "$PATCH_CPUUSAGE"
 else
-  echo "::warning::未找到 $PATCH_CPUUSAGE，跳过概览页 CPU 使用率行定制"
+  echo "::error::未找到 $PATCH_CPUUSAGE，无法修复概览页 CPU 使用率"
+  exit 1
 fi
 
 [ -z "$FW_BUILD_TIME" ] && FW_BUILD_TIME="$(TZ="${TZ:-Asia/Shanghai}" date '+%Y-%m-%d %H:%M')"
