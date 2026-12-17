@@ -627,9 +627,15 @@ jobs:
       - name: Load custom configuration
         run: |
           cd "$BUILD_ROOT/openwrt"
-          [ -e "$GITHUB_WORKSPACE/files" ] && cp -r "$GITHUB_WORKSPACE/files" files
+          # 合并 overlay 内容，不能 cp -r source_dir existing_dir：
+          # 后者会把仓库 overlay 嵌套成 files/files，导致 /sbin/tempinfo、
+          # /sbin/cpuusage 实际没有进入固件根目录。
+          if [ -d "$GITHUB_WORKSPACE/files" ]; then
+            mkdir -p files
+            cp -a "$GITHUB_WORKSPACE/files/." files/
+          fi
 
-          # git 可能在 checkout 时丢掉 exec bit，rpcd 就执行不了 tempinfo
+          # git 可能在 checkout 时丢掉 exec bit，确保 overlay 脚本可执行
           [ -d files/sbin ] && chmod +x files/sbin/* 2>/dev/null
           [ -d files/etc/uci-defaults ] && chmod +x files/etc/uci-defaults/* 2>/dev/null
 
