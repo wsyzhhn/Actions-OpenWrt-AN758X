@@ -61,7 +61,7 @@ if [ -r "$THERMAL_PATH/thermal_zone0/temp" ]; then
 fi
 
 # WiFi 温度（mt76 / MT7916）
-# mt76 的 hwmon 可能挂在 phy*/hwmon* 或 phy*/device/hwmon/hwmon*，两种都试
+# 优先使用 ieee80211 phy 关联路径；部分驱动/内核版本只在 class/hwmon 暴露传感器。
 wifi_temp=""
 for p in "$IEEE_PATH"/phy*/hwmon*/temp1_input \
          "$IEEE_PATH"/phy*/device/hwmon/hwmon*/temp1_input; do
@@ -69,6 +69,21 @@ for p in "$IEEE_PATH"/phy*/hwmon*/temp1_input \
 	t="$(fmt_c "$p")"
 	[ -n "$t" ] && wifi_temp="${wifi_temp:+$wifi_temp }$t"
 done
+
+# HG5585F / MT7916 在部分内核下不建立 ieee80211/phy*/hwmon 链接，
+# 但会注册 hwmon 名称 mt7915_phy0 / mt7915_phy1。
+if [ -z "$wifi_temp" ]; then
+	for h in /sys/class/hwmon/hwmon*; do
+		[ -r "$h/name" ] || continue
+		name="$(cat "$h/name" 2>/dev/null)"
+		case "$name" in
+			mt7915_phy*)
+				t="$(fmt_c "$h/temp1_input")"
+				[ -n "$t" ] && wifi_temp="${wifi_temp:+$wifi_temp }$t"
+				;;
+		esac
+	done
+fi
 
 # PON 光模块
 pon_temp="" pon_tx="" pon_rx="" pon_bias="" pon_volt=""
