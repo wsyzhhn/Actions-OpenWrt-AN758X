@@ -12,12 +12,22 @@ PKG_DIR="package/custom"
 mkdir -p "$PKG_DIR"
 
 # --- Nikki dependency: build the Linux dummy network interface module ---
-# kmod-dummy is already selected in the HG5382A / HG5585F profiles.
-# The upstream generic 6.18 kernel fragment disables CONFIG_DUMMY, which
-# otherwise leaves the package unavailable even when CONFIG_PACKAGE_kmod-dummy=y.
+# kmod-dummy is selected in the HG5382A / HG5585F profiles.
+# The generic 6.18 kernel fragment disables CONFIG_DUMMY by default.
+# Enable it as a module so the build produces dummy.ko and kmod-dummy.
 DUMMY_KCONFIG="target/linux/generic/config-6.18"
-if [ -f "$DUMMY_KCONFIG" ]; then
-  if grep -q '^# CONFIG_DUMMY is not set
+if [ ! -f "$DUMMY_KCONFIG" ]; then
+  echo "::error::Missing $DUMMY_KCONFIG; cannot build kmod-dummy"
+  exit 1
+fi
+if grep -Fqx "# CONFIG_DUMMY is not set" "$DUMMY_KCONFIG"; then
+  sed -i "s|^# CONFIG_DUMMY is not set$|CONFIG_DUMMY=m|" "$DUMMY_KCONFIG"
+elif ! grep -Eq "^CONFIG_DUMMY=(m|y)$" "$DUMMY_KCONFIG"; then
+  echo "::error::CONFIG_DUMMY entry not found or has unexpected value in $DUMMY_KCONFIG"
+  exit 1
+fi
+echo "已启用内核 CONFIG_DUMMY=m/y，编译 Nikki 所需的 kmod-dummy"
+
 # --- ttyd: libwebsockets 5.1 event-loop compatibility fix ---
 # Inject the upstream fix only when the feed does not already contain it.
 TTYD_FEED_DIR="feeds/packages/utils/ttyd"
