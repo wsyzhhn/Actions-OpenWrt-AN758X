@@ -809,9 +809,7 @@ for kconf in target/linux/airoha/*/config-6.*; do
 done
 
 echo "🎉 diy-part1.sh 执行完毕"
- "$DUMMY_KCONFIG"; then
-    sed -i 's/^# CONFIG_DUMMY is not set$/CONFIG_DUMMY=m/' "$DUMMY_KCONFIG"
-  elif ! grep -q '^CONFIG_DUMMY=[my]
+
 # --- ttyd: libwebsockets 5.1 event-loop compatibility fix ---
 # Inject the upstream fix only when the feed does not already contain it.
 TTYD_FEED_DIR="feeds/packages/utils/ttyd"
@@ -1593,15 +1591,6 @@ for kconf in target/linux/airoha/*/config-6.*; do
 done
 
 echo "🎉 diy-part1.sh 执行完毕"
- "$DUMMY_KCONFIG"; then
-    echo "::error::Cannot enable Nikki dependency: CONFIG_DUMMY entry not found in $DUMMY_KCONFIG"
-    exit 1
-  fi
-  echo "已启用内核 CONFIG_DUMMY=m，编译 kmod-dummy（Nikki 依赖）"
-else
-  echo "::error::Missing $DUMMY_KCONFIG; cannot enable kmod-dummy"
-  exit 1
-fi
 
 # --- ttyd: libwebsockets 5.1 event-loop compatibility fix ---
 # Inject the upstream fix only when the feed does not already contain it.
