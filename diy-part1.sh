@@ -154,7 +154,7 @@ clone() {  # clone <url> <dir> [branch]
 }
 # =========================================================
 # qwe-qaq/luci-app —— monorepo，五个 LuCI 插件：
-#   luci-app-natmode / luci-app-pon-status / luci-app-igmpproxy /
+#   luci-app-natmode / luci-app-pon-status /
 #   luci-app-ledpanel / luci-app-fttr-bootsel
 # =========================================================
 if [ "$ADD_LUCI_APP" = "true" ]; then
