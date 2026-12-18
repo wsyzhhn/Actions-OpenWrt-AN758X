@@ -1,0 +1,67 @@
+name: Validate build inputs
+
+on:
+  push:
+    branches:
+      - wsyzhhn-patch-2
+    paths:
+      - 'diy-part1.sh'
+      - 'diy-part2.sh'
+      - 'configs/fiberhome_hg5382a.config'
+      - 'configs/fiberhome_hg5585f-ct.config'
+      - 'configs/fiberhome_hg5585f-cu.config'
+      - '.github/workflows/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Check shell syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in diy-part1.sh diy-part2.sh scripts/*.sh; do
+            [ -f "$f" ] || continue
+            bash -n "$f"
+            echo "OK: $f"
+          done
+
+      - name: Check profile package selections
+        shell: python
+        run: |
+          from pathlib import Path
+          profiles = [
+              "configs/fiberhome_hg5382a.config",
+              "configs/fiberhome_hg5585f-ct.config",
+              "configs/fiberhome_hg5585f-cu.config",
+          ]
+          required = [
+              "kmod-dummy", "luci-app-airoha-npu", "luci-app-pon-status",
+              "luci-app-natmode", "luci-theme-bootstrap", "luci-theme-vantage",
+              "luci-app-vantage", "ttyd", "luci-app-ttyd", "rpcd-mod-file",
+          ]
+          legacy = "luci-app-" + "igmpproxy"
+          for name in profiles:
+              text = Path(name).read_text(encoding="utf-8")
+              selected = {}
+              for line_no, line in enumerate(text.splitlines(), 1):
+                  if line.startswith("CONFIG_PACKAGE_") and "=" in line:
+                      key, value = line.split("=", 1)
+                      if key in selected:
+                          raise SystemExit(f"{name}:{line_no}: duplicate {key}")
+                      selected[key] = value.split()[0]
+              missing = [p for p in required if selected.get("CONFIG_PACKAGE_" + p) != "y"]
+              if missing:
+                  raise SystemExit(f"{name}: required packages not selected: {', '.join(missing)}")
+              if selected.get("CONFIG_PACKAGE_" + legacy) == "y":
+                  raise SystemExit(f"{name}: obsolete IGMP LuCI app must not be selected")
+              print(f"OK: {name}")
+          if "CONFIG_DUMMY=m" not in Path("diy-part1.sh").read_text(encoding="utf-8"):
+              raise SystemExit("diy-part1.sh does not enable CONFIG_DUMMY=m")
