@@ -83,7 +83,7 @@ env:
   #   HOST_MODE 会进缓存 key 前缀，所以矩阵里只放 ASCII 的
   #   prebuilt / source，中文选项在 prepare 里就映射掉了。
   RELEASE_BACKUP: ${{ github.event.inputs.release_backup == 'false' && 'false' || 'true' }}
-  SOURCE: ${{ github.event.inputs.source || 'pbs05/ponwrt' }}
+  SOURCE: ${{ github.event.inputs.source || 'fork' }}
   REPO_URL: ${{ github.event.inputs.source == 'fork' && 'https://github.com/qwe-qaq/ponwrt' || 'https://github.com/pbs05/ponwrt' }}
   REPO_BRANCH: ${{ github.event.inputs.branch || 'master' }}
   DIY_P1_SH: diy-part1.sh
