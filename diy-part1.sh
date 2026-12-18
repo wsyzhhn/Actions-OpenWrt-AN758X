@@ -111,7 +111,6 @@ ADD_OAF=true           # luci-app-oaf（应用过滤，含内核模块，高风�
 ADD_LUCI_APP=true       # qwe-qaq/luci-app 仓库（monorepo）
                         #   ├─ luci-app-natmode     NAT 类型三选一（网络 → NAT 类型）
                         #   ├─ luci-app-pon-status  PON 光模块卡片（概览页「系统」下一格）
-                        #   ├─ luci-app-igmpproxy    IGMP Proxy 组播代理 Web 界面
                         #   ├─ luci-app-ledpanel    面板 LED 控制（系统 → 面板 LED）
                         #   │  ★仅 an4475-g2 的 config =y：灯位是这块板的 PCA9555 脚位
                         #   └─ luci-app-fttr-bootsel 开机选 FTTR 开/关（系统 → fttr状态）
