@@ -153,7 +153,7 @@ clone() {  # clone <url> <dir> [branch]
   return 1
 }
 # =========================================================
-# qwe-qaq/luci-app —— monorepo，五个 LuCI 插件：
+# qwe-qaq/luci-app —— monorepo，四个 LuCI 插件：
 #   luci-app-natmode / luci-app-pon-status /
 #   luci-app-ledpanel / luci-app-fttr-bootsel
 # =========================================================
