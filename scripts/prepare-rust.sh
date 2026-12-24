@@ -39,7 +39,19 @@ save_report() {
   mkdir -p "$d" 2>/dev/null && cp -f "$REPORT" "$d/rust-toolchain.txt" 2>/dev/null
   return 0
 }
-bail() { warn "$1"; clear_rust_stamps; save_report; exit 0; }
+bail() {
+  warn "$1"
+  clear_rust_stamps
+  save_report
+  # 新布局的 Cargo 路径不会由旧版 rust Host/Install 自动补齐。
+  # 失败后若继续构建，会把错误拖到 airoha-ponctl 阶段再报 127，白白耗时。
+  # 因此新布局必须 fail-fast；旧布局仍保留清戳后退回源码自举的软失败行为。
+  if [ "${RUST_NEW_LAYOUT:-0}" = "1" ]; then
+    echo "::error::Rust 预编译准备失败（新布局无法安全回退），已提前终止构建"
+    exit 1
+  fi
+  exit 0
+}
 
 : > "$REPORT"
 log "===== Rust 预编译工具链 ====="
