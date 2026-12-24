@@ -186,6 +186,15 @@ else
   echo "::warning::未找到 $PATCH_CPUUSAGE，跳过概览页 CPU 使用率行定制"
 fi
 
+# 6. LuCI 字节单位：SI (1000) 与 IEC (1024) 名称/换算严格对应
+PATCH_BYTE_UNITS="$(dirname "$0")/scripts/patch-luci-byte-units.sh"
+if [ -f "$PATCH_BYTE_UNITS" ]; then
+  PONWRT_DIR=. bash "$PATCH_BYTE_UNITS"
+else
+  echo "::error::未找到 $PATCH_BYTE_UNITS，拒绝生成单位不一致的固件"
+  exit 1
+fi
+
 [ -z "$FW_BUILD_TIME" ] && FW_BUILD_TIME="$(TZ="${TZ:-Asia/Shanghai}" date '+%Y-%m-%d %H:%M')"
 
 VER_CODE="$(sed -n 's/^CONFIG_VERSION_CODE="\(.*\)"$/\1/p' .config 2>/dev/null || true)"
