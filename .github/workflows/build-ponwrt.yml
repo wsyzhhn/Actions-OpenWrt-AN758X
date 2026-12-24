@@ -912,11 +912,10 @@ jobs:
       # rules.mk 会算出错误的 staging_dir 路径，Cargo 软链接会放错位置。
       - name: Prepare Rust toolchain (prebuilt)
         if: env.PREBUILT_HOST == 'true'
-        continue-on-error: true
         run: |
           cd "$BUILD_ROOT/openwrt"
           S="$GITHUB_WORKSPACE/scripts/prepare-rust.sh"
-          [ -f "$S" ] || { echo "::warning::缺 $S，跳过 rust 预编译"; exit 0; }
+          [ -f "$S" ] || { echo "::error::缺少 $S，无法安全准备 Rust 工具链"; exit 1; }
           dos2unix "$S" 2>/dev/null || true
           bash "$S" "$BUILD_ROOT/openwrt"
 
