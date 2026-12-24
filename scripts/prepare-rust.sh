@@ -5,8 +5,9 @@
 #   关键：target triple 必须向 feed 要、不能自己拼 —— 读
 #   feeds/packages/lang/rust/rust-values.mk 的 RUSTC_TARGET_ARCH，
 #   才能保证 CI 装的 target 与 OpenWrt 期望的一致。
-# ★ 全部软失败：rustup 缺失 / feed 结构不同 / 目标装不上，都只 warning 并
-#   退回源码自举。用法: bash prepare-rust.sh <openwrt_dir>
+# 旧布局：rustup 缺失 / feed 结构不匹配时清理旧 stamp，软失败退回源码自举。
+# 新布局：Cargo 依赖目标 STAGING_DIR/host/bin；无法确认并补齐时必须 fail-fast，
+#   否则会把缺失命令拖到 airoha-ponctl 编译阶段才报 127。
 # =============================================================
 
 set -uo pipefail
