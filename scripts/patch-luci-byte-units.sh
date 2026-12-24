@@ -69,15 +69,21 @@ for path in utils:
 --  o "kib" - one kibibyte (1024)
 --  o "mib"\t- one mebibyte (1024*1024)
 --  o "gib"\t- one gibibyte (1024*1024*1024)"""
+    changed = False
     if old_comment in s:
         s = s.replace(old_comment, new_comment, 1)
+        changed = True
     if old_map in s:
-        path.write_text(s.replace(old_map, new_map, 1))
-        print("FIXED", path)
-    elif new_map in s:
-        print("OK", path)
-    else:
+        s = s.replace(old_map, new_map, 1)
+        changed = True
+    elif new_map not in s:
         errors.append(f"Unrecognized parse_units map: {path}")
+        continue
+    if changed:
+        path.write_text(s)
+        print("FIXED", path)
+    else:
+        print("OK", path)
 
 old_doc = ''' o "kb"  - one kilobyte (1024)
  o "mb"\t- one megabyte (1024*1024)
