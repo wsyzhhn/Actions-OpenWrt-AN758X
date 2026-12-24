@@ -299,7 +299,13 @@ case "$TARGET_STAGING_DIR" in
     for t in cargo rustc rustdoc; do
       ln -sfn "$RUST_ROOT/bin/$t" "$TB/$t"
     done
+    log "目标 STAGING_DIR: $TARGET_STAGING_DIR"
     log "已创建并补齐: ${TB#$PWD/}/{cargo,rustc,rustdoc} → $RUST_ROOT/bin/"
+    for t in cargo rustc rustdoc; do
+      if [ ! -x "$TB/$t" ]; then
+        bail "Rust: $TB/$t 不存在或不可执行，拒绝继续"
+      fi
+    done
     ;;
   *)
     bail "Rust: 无法从当前 .config 解析目标 STAGING_DIR（得到: ${TARGET_STAGING_DIR:-空}），拒绝继续预编译工具链"
