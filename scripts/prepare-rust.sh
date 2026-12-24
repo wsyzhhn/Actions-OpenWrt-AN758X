@@ -284,6 +284,10 @@ done
 # Rust 准备步骤执行时目标 staging 目录尚未创建，后续 package build 才创建它，
 # 于是之前的循环没有任何命中。直接让当前 .config 对应的 rules.mk 算出路径，
 # 并主动创建目录，保证后续 Cargo 使用的 $(STAGING_DIR)/host/bin 一定存在。
+# 该步骤必须在 defconfig 后运行；若 ARCH/LIBC 尚未展开，拒绝生成类似 target-_ 的假路径。
+if ! grep -q '^CONFIG_ARCH="[^"]' .config || ! grep -q '^CONFIG_LIBC="[^"]' .config; then
+  bail "Rust: .config 尚未完成 defconfig（缺少 CONFIG_ARCH 或 CONFIG_LIBC），拒绝猜测 STAGING_DIR"
+fi
 TARGET_STAGING_DIR=$(make --no-print-directory -s -f - TOPDIR="$PWD" ci-print-staging-dir <<'MAKE' 2>/dev/null || true
 include $(TOPDIR)/rules.mk
 .PHONY: ci-print-staging-dir
