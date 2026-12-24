@@ -695,17 +695,6 @@ jobs:
           dos2unix "$S" 2>/dev/null || true
           bash "$S" "$BUILD_ROOT/openwrt"
 
-      - name: Prepare Rust toolchain (prebuilt)
-        if: env.PREBUILT_HOST == 'true'
-        continue-on-error: true
-        run: |
-          cd "$BUILD_ROOT/openwrt"
-          S="$GITHUB_WORKSPACE/scripts/prepare-rust.sh"
-          [ -f "$S" ] || { echo "::warning::缺 $S，跳过 rust 预编译"; exit 0; }
-          dos2unix "$S" 2>/dev/null || true
-          bash "$S" "$BUILD_ROOT/openwrt"
-
-
       # 唯一一次 defconfig（后续不再调用，避免写死的配置被重新展开剔除）。
       # 缓存 key 在恢复之前就算完，配置怎么改都不会让缓存失效。
       - name: Validate configuration
@@ -916,6 +905,19 @@ jobs:
 
           echo "CONFIG_TARGET_BOARD=$(grep '^CONFIG_TARGET_BOARD=' .config | cut -d'"' -f2)"
           echo "CONFIG_TARGET_SUBTARGET=$(grep '^CONFIG_TARGET_SUBTARGET=' .config | cut -d'"' -f2)"
+
+      # Rust 的目标 STAGING_DIR 依赖 defconfig 展开的 ARCH / CPU_TYPE / LIBC。
+      # 必须放在 Validate configuration 之后，否则精简 diffconfig 尚未展开，
+      # rules.mk 会算出错误的 staging_dir 路径，Cargo 软链接会放错位置。
+      - name: Prepare Rust toolchain (prebuilt)
+        if: env.PREBUILT_HOST == 'true'
+        continue-on-error: true
+        run: |
+          cd "$BUILD_ROOT/openwrt"
+          S="$GITHUB_WORKSPACE/scripts/prepare-rust.sh"
+          [ -f "$S" ] || { echo "::warning::缺 $S，跳过 rust 预编译"; exit 0; }
+          dos2unix "$S" 2>/dev/null || true
+          bash "$S" "$BUILD_ROOT/openwrt"
 
       # 补下工具链源码。make toolchain/install 不会自动补下载，
       # dl 里缺 musl/gcc/binutils 时就是靠这一步（报 "Can't open dl/musl-*.tar.gz"）。
