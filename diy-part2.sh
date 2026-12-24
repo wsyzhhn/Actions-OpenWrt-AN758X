@@ -186,6 +186,34 @@ else
   echo "::warning::未找到 $PATCH_CPUUSAGE，跳过概览页 CPU 使用率行定制"
 fi
 
+# ---------------------------------------------------------
+# 5.5. 兼容 PonWrt 内置 Rust 构建规则路径
+# pon_userspace/airoha-ponctl 上游 Makefile 仍引用旧的 packages feed 路径；
+# 当前 PonWrt 已将 rust-package.mk / rust-values.mk 移入源码树 include/。
+# 在 feeds 更新完成后、正式编译前修正引用，避免 rust-package.mk 缺失。
+# ---------------------------------------------------------
+PONCTL_MK="feeds/pon_userspace/airoha-ponctl/Makefile"
+OLD_RUST_INCLUDE='include $(TOPDIR)/feeds/packages/lang/rust/rust-package.mk'
+NEW_RUST_INCLUDE='include $(TOPDIR)/include/rust-package.mk'
+if [ -f "$PONCTL_MK" ]; then
+  if grep -Fq "$OLD_RUST_INCLUDE" "$PONCTL_MK"; then
+    [ -f include/rust-package.mk ] || {
+      echo "::error::airoha-ponctl 需要 Rust 构建规则，但 include/rust-package.mk 不存在"
+      exit 1
+    }
+    sed -i "s|$OLD_RUST_INCLUDE|$NEW_RUST_INCLUDE|" "$PONCTL_MK"
+    echo "✅ airoha-ponctl Rust include 路径已适配当前 PonWrt"
+  elif grep -Fq "$NEW_RUST_INCLUDE" "$PONCTL_MK"; then
+    echo "✅ airoha-ponctl Rust include 路径已是当前格式"
+  else
+    echo "::error::airoha-ponctl Makefile 的 Rust include 路径与预期不符，拒绝盲目修改"
+    exit 1
+  fi
+else
+  echo "::error::未找到 $PONCTL_MK，无法修复 airoha-ponctl Rust include"
+  exit 1
+fi
+
 # 6. LuCI 字节单位：SI (1000) 与 IEC (1024) 名称/换算严格对应
 PATCH_BYTE_UNITS="$(dirname "$0")/scripts/patch-luci-byte-units.sh"
 if [ -f "$PATCH_BYTE_UNITS" ]; then
