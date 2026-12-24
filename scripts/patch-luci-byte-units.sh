@@ -102,15 +102,6 @@ for path in docs:
     else:
         errors.append(f"Unrecognized parse_units documentation: {path}")
 
-old_byte = '''local suff = {"B", "KB", "MB", "GB", "TB"}
-\tfor i=1, 5 do
-\t\tif byte > 1024 and i < 5 then
-\t\t\tbyte = byte / 1024'''
-new_byte = '''local suff = {"B", "KiB", "MiB", "GiB", "TiB"}
-\tfor i=1, 5 do
-\t\tif byte >= 1024 and i < 5 then
-\t\t\tbyte = byte / 1024'''
-
 for path in webadmins + diskman:
     s = path.read_text()
     # Accept the indentation variants used by luci-compat and luci-app-diskman.
