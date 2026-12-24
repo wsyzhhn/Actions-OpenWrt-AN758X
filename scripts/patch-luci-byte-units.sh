@@ -143,8 +143,20 @@ for f in "${UTILS[@]}"; do
   grep -qE 'kb[[:space:]]*=[[:space:]]*1000' "$f"
   grep -qE 'kib[[:space:]]*=[[:space:]]*1024' "$f"
 done
-for f in "${WEBADMINS[@]}"; do
+for f in "${WEBADMINS[@]}" "${DISKMAN[@]}"; do
+  [ -n "$f" ] || continue
   grep -q 'KiB.*MiB.*GiB.*TiB' "$f"
+  grep -q 'byte >= 1024' "$f"
+done
+if [ "${#CBIS[@]}" -eq 0 ]; then
+  echo "::error::LuCI cbi.js formatter not found; cannot verify SI/IEC suffix handling"
+  exit 1
+fi
+for f in "${CBIS[@]}"; do
+  grep -q "mf == 1024 ? 'i' : ''" "$f" || {
+    echo "::error::Unexpected LuCI byte formatter in $f; refusing to assume IEC suffix behavior"
+    exit 1
+  }
 done
 
 echo "--- LuCI 字节格式调用点（供构建日志审计）---"
