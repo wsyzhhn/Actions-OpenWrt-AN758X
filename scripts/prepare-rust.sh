@@ -280,6 +280,33 @@ done
 #   新布局不再注入那个文件，缓存命中时 tools/install 又被跳过，这条路径就空了：
 #   make 展开 $(CARGO) 后执行不存在的命令 → Error 127（run #457 / airoha-ponctl）。
 #   这里对所有 staging_dir/target-* 都补一份，覆盖两种 CARGO 定义。
+# 不能只遍历现存的 staging_dir/target-*：首次构建或缓存不完整时，
+# Rust 准备步骤执行时目标 staging 目录尚未创建，后续 package build 才创建它，
+# 于是之前的循环没有任何命中。直接让当前 .config 对应的 rules.mk 算出路径，
+# 并主动创建目录，保证后续 Cargo 使用的 $(STAGING_DIR)/host/bin 一定存在。
+TARGET_STAGING_DIR=$(make --no-print-directory -s -f - TOPDIR="$PWD" ci-print-staging-dir <<'MAKE' 2>/dev/null || true
+include $(TOPDIR)/rules.mk
+.PHONY: ci-print-staging-dir
+ci-print-staging-dir:
+	@printf '%s\\n' '$(STAGING_DIR)'
+MAKE
+)
+TARGET_STAGING_DIR=$(printf '%s' "$TARGET_STAGING_DIR" | tr -d '\\r' | tail -1)
+case "$TARGET_STAGING_DIR" in
+  "$PWD"/staging_dir/target-*)
+    TB="$TARGET_STAGING_DIR/host/bin"
+    mkdir -p "$TB"
+    for t in cargo rustc rustdoc; do
+      ln -sfn "$RUST_ROOT/bin/$t" "$TB/$t"
+    done
+    log "已创建并补齐: ${TB#$PWD/}/{cargo,rustc,rustdoc} → $RUST_ROOT/bin/"
+    ;;
+  *)
+    bail "Rust: 无法从当前 .config 解析目标 STAGING_DIR（得到: ${TARGET_STAGING_DIR:-空}），拒绝继续预编译工具链"
+    ;;
+esac
+
+# 缓存可能还带有其他 target staging 目录，也一并校正，避免误用旧链接。
 for d in "$PWD"/staging_dir/target-*; do
   [ -d "$d" ] || continue
   TB="$d/host/bin"
@@ -287,7 +314,6 @@ for d in "$PWD"/staging_dir/target-*; do
   for t in cargo rustc rustdoc; do
     ln -sfn "$RUST_ROOT/bin/$t" "$TB/$t"
   done
-  log "已补齐: ${TB#$PWD/}/{cargo,rustc,rustdoc} → $RUST_ROOT/bin/"
 done
 
 # 旧布局：戳不清掉，Host/Install 不重跑，链接就还是缓存里那个（指向上一个 toolchain）。
