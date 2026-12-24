@@ -11,28 +11,29 @@ echo "=========================================="
 echo "LuCI 字节单位审计与修正（SI / IEC）"
 echo "=========================================="
 
-# Find only the LuCI core copies installed by feeds/package trees.
-find_one() {
-  local suffix="$1" f
-  while IFS= read -r f; do
-    [ -n "$f" ] && { printf '%s\n' "$f"; return 0; }
-  done < <(find -L feeds package -type f -path "*/$suffix" 2>/dev/null | sort -u)
-  return 1
-}
+mapfile -d '' UTILS < <(find -L feeds package -type f -path '*/luci-lib-base/luasrc/util.lua' -print0 2>/dev/null | sort -z)
+mapfile -d '' DOCS < <(find -L feeds package -type f -path '*/luci-lib-base/luasrc/util.luadoc' -print0 2>/dev/null | sort -z)
+mapfile -d '' WEBADMINS < <(find -L feeds package -type f -path '*/luci-compat/luasrc/tools/webadmin.lua' -print0 2>/dev/null | sort -z)
 
-UTIL="$(find_one 'luci-lib-base/luasrc/util.lua' || true)"
-UTILDOC="$(find_one 'luci-lib-base/luasrc/util.luadoc' || true)"
-WEBADMIN="$(find_one 'luci-compat/luasrc/tools/webadmin.lua' || true)"
+python3 - "${UTILS[@]}" --DOCS-- "${DOCS[@]}" --WEBADMINS-- "${WEBADMINS[@]}" <<'PY'
+import pathlib, sys
 
-python3 - "$UTIL" "$UTILDOC" "$WEBADMIN" <<'PY'
-import pathlib, re, sys
+args = sys.argv[1:]
+def take_until(marker):
+    global args
+    try:
+        i = args.index(marker)
+    except ValueError:
+        raise SystemExit(f"::error::Missing argument marker {marker}")
+    values, args = args[:i], args[i + 1:]
+    return [pathlib.Path(p) for p in values if p]
 
-util, doc, webadmin = [pathlib.Path(p) if p else None for p in sys.argv[1:]]
+utils = take_until("--DOCS--")
+docs = take_until("--WEBADMINS--")
+webadmins = [pathlib.Path(p) for p in args if p]
 errors = []
 
-if util and util.is_file():
-    s = util.read_text()
-    old = """\t\t-- storage sizes
+old_map = """\t\t-- storage sizes
 \t\tkb  = 1024,
 \t\tmb  = 1024 * 1024,
 \t\tgb  = 1024 * 1024 * 1024,
@@ -41,7 +42,7 @@ if util and util.is_file():
 \t\tkib = 1000,
 \t\tmib = 1000 * 1000,
 \t\tgib = 1000 * 1000 * 1000"""
-    new = """\t\t-- storage sizes (SI, decimal)
+new_map = """\t\t-- storage sizes (SI, decimal)
 \t\tkb  = 1000,
 \t\tmb  = 1000 * 1000,
 \t\tgb  = 1000 * 1000 * 1000,
@@ -50,75 +51,79 @@ if util and util.is_file():
 \t\tkib = 1024,
 \t\tmib = 1024 * 1024,
 \t\tgib = 1024 * 1024 * 1024"""
-    if old in s:
-        s = s.replace(old, new, 1)
-        util.write_text(s)
-        print("FIXED", util)
-    elif new in s:
-        print("OK", util)
-    else:
-        errors.append(f"Unrecognized parse_units map: {util}")
 
-if doc and doc.is_file():
-    s = doc.read_text()
-    old = ''' o "kb"  - one kilobyte (1024)
+for path in utils:
+    s = path.read_text()
+    if old_map in s:
+        path.write_text(s.replace(old_map, new_map, 1))
+        print("FIXED", path)
+    elif new_map in s:
+        print("OK", path)
+    else:
+        errors.append(f"Unrecognized parse_units map: {path}")
+
+old_doc = ''' o "kb"  - one kilobyte (1024)
  o "mb"\t- one megabyte (1024*1024)
  o "gb"\t- one gigabyte (1024*1024*1024)
  o "kib" - one si kilobyte (1000)
  o "mib"\t- one si megabyte (1000*1000)
  o "gib"\t- one si gigabyte (1000*1000*1000)'''
-    new = ''' o "kb"  - one kilobyte (1000)
+new_doc = ''' o "kb"  - one kilobyte (1000)
  o "mb"\t- one megabyte (1000*1000)
  o "gb"\t- one gigabyte (1000*1000*1000)
  o "kib" - one kibibyte (1024)
  o "mib"\t- one mebibyte (1024*1024)
  o "gib"\t- one gibibyte (1024*1024*1024)'''
-    if old in s:
-        doc.write_text(s.replace(old, new, 1))
-        print("FIXED", doc)
-    elif new in s:
-        print("OK", doc)
-    else:
-        errors.append(f"Unrecognized parse_units documentation: {doc}")
 
-if webadmin and webadmin.is_file():
-    s = webadmin.read_text()
-    old = '''local suff = {"B", "KB", "MB", "GB", "TB"}
+for path in docs:
+    s = path.read_text()
+    if old_doc in s:
+        path.write_text(s.replace(old_doc, new_doc, 1))
+        print("FIXED", path)
+    elif new_doc in s:
+        print("OK", path)
+    else:
+        errors.append(f"Unrecognized parse_units documentation: {path}")
+
+old_byte = '''local suff = {"B", "KB", "MB", "GB", "TB"}
 \tfor i=1, 5 do
 \t\tif byte > 1024 and i < 5 then
 \t\t\tbyte = byte / 1024'''
-    new = '''local suff = {"B", "KiB", "MiB", "GiB", "TiB"}
+new_byte = '''local suff = {"B", "KiB", "MiB", "GiB", "TiB"}
 \tfor i=1, 5 do
 \t\tif byte >= 1024 and i < 5 then
 \t\t\tbyte = byte / 1024'''
-    if old in s:
-        webadmin.write_text(s.replace(old, new, 1))
-        print("FIXED", webadmin)
-    elif new in s:
-        print("OK", webadmin)
+
+for path in webadmins:
+    s = path.read_text()
+    if old_byte in s:
+        path.write_text(s.replace(old_byte, new_byte, 1))
+        print("FIXED", path)
+    elif new_byte in s:
+        print("OK", path)
     else:
-        errors.append(f"Unrecognized byte_format implementation: {webadmin}")
+        errors.append(f"Unrecognized byte_format implementation: {path}")
+
+if not utils:
+    errors.append("LuCI luci-lib-base util.lua not found")
+if not webadmins:
+    print("INFO: luci-compat webadmin.lua not present; legacy compatibility helper not built")
 
 if errors:
-    for e in errors:
-        print("::error::" + e)
-    sys.exit(1)
-
-if not util and not webadmin:
-    print("::error::LuCI core util.lua / webadmin.lua not found in feeds or package")
+    for error in errors:
+        print("::error::" + error)
     sys.exit(1)
 PY
 
-# Verify the formatter contract and audit remaining explicit byte-format patterns.
-# LuCI's %m formatter appends 'i' exactly when the divisor is 1024; do not
-# rewrite all 1024 values to 1000 because that would silently change semantics.
-if [ -n "$UTIL" ]; then
-  grep -qE 'kb[[:space:]]*=[[:space:]]*1000' "$UTIL"
-  grep -qE 'kib[[:space:]]*=[[:space:]]*1024' "$UTIL"
-fi
-if [ -n "$WEBADMIN" ]; then
-  grep -q 'KiB.*MiB.*GiB.*TiB' "$WEBADMIN"
-fi
+# LuCI's %m formatter appends 'i' exactly when the divisor is 1024.
+# Keep explicit 1024 calls binary; never mass-replace them with 1000.
+for f in "${UTILS[@]}"; do
+  grep -qE 'kb[[:space:]]*=[[:space:]]*1000' "$f"
+  grep -qE 'kib[[:space:]]*=[[:space:]]*1024' "$f"
+done
+for f in "${WEBADMINS[@]}"; do
+  grep -q 'KiB.*MiB.*GiB.*TiB' "$f"
+done
 
 echo "--- LuCI 字节格式调用点（供构建日志审计）---"
 grep -RInE '%(1000|1024)(\.[0-9]+)?mB|KiB|MiB|GiB|TiB|byte_format' feeds/luci feeds package 2>/dev/null | head -n 160 || true
