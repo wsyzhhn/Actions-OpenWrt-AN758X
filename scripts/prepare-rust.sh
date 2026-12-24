@@ -288,7 +288,7 @@ TARGET_STAGING_DIR=$(make --no-print-directory -s -f - TOPDIR="$PWD" ci-print-st
 include $(TOPDIR)/rules.mk
 .PHONY: ci-print-staging-dir
 ci-print-staging-dir:
-	@printf '%s\\n' '$(STAGING_DIR)'
+	@echo '$(STAGING_DIR)'
 MAKE
 )
 TARGET_STAGING_DIR=$(printf '%s' "$TARGET_STAGING_DIR" | tr -d '\\r' | tail -1)
