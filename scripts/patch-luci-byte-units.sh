@@ -14,8 +14,9 @@ echo "=========================================="
 mapfile -d '' UTILS < <(find -L feeds package -type f -path '*/luci-lib-base/luasrc/util.lua' -print0 2>/dev/null | sort -z)
 mapfile -d '' DOCS < <(find -L feeds package -type f -path '*/luci-lib-base/luasrc/util.luadoc' -print0 2>/dev/null | sort -z)
 mapfile -d '' WEBADMINS < <(find -L feeds package -type f -path '*/luci-compat/luasrc/tools/webadmin.lua' -print0 2>/dev/null | sort -z)
+mapfile -d '' DISKMAN < <(find -L feeds package -type f -path '*/luci-app-diskman/luasrc/model/diskman.lua' -print0 2>/dev/null | sort -z)
 
-python3 - "${UTILS[@]}" --DOCS-- "${DOCS[@]}" --WEBADMINS-- "${WEBADMINS[@]}" <<'PY'
+python3 - "${UTILS[@]}" --DOCS-- "${DOCS[@]}" --WEBADMINS-- "${WEBADMINS[@]}" --DISKMAN-- "${DISKMAN[@]}" <<'PY'
 import pathlib, sys
 
 args = sys.argv[1:]
@@ -30,7 +31,8 @@ def take_until(marker):
 
 utils = take_until("--DOCS--")
 docs = take_until("--WEBADMINS--")
-webadmins = [pathlib.Path(p) for p in args if p]
+webadmins = take_until("--DISKMAN--")
+diskman = [pathlib.Path(p) for p in args if p]
 errors = []
 
 old_map = """\t\t-- storage sizes
@@ -54,6 +56,20 @@ new_map = """\t\t-- storage sizes (SI, decimal)
 
 for path in utils:
     s = path.read_text()
+    old_comment = """--  o "kb"  - one kilobyte (1024)
+--  o "mb"\t- one megabyte (1024*1024)
+--  o "gb"\t- one gigabyte (1024*1024*1024)
+--  o "kib" - one si kilobyte (1000)
+--  o "mib"\t- one si megabyte (1000*1000)
+--  o "gib"\t- one si gigabyte (1000*1000*1000)"""
+    new_comment = """--  o "kb"  - one kilobyte (1000)
+--  o "mb"\t- one megabyte (1000*1000)
+--  o "gb"\t- one gigabyte (1000*1000*1000)
+--  o "kib" - one kibibyte (1024)
+--  o "mib"\t- one mebibyte (1024*1024)
+--  o "gib"\t- one gibibyte (1024*1024*1024)"""
+    if old_comment in s:
+        s = s.replace(old_comment, new_comment, 1)
     if old_map in s:
         path.write_text(s.replace(old_map, new_map, 1))
         print("FIXED", path)
@@ -94,12 +110,17 @@ new_byte = '''local suff = {"B", "KiB", "MiB", "GiB", "TiB"}
 \t\tif byte >= 1024 and i < 5 then
 \t\t\tbyte = byte / 1024'''
 
-for path in webadmins:
+for path in webadmins + diskman:
     s = path.read_text()
-    if old_byte in s:
-        path.write_text(s.replace(old_byte, new_byte, 1))
+    # Accept the indentation variants used by luci-compat and luci-app-diskman.
+    s2 = s.replace('{"B", "KB", "MB", "GB", "TB"}',
+                   '{"B", "KiB", "MiB", "GiB", "TiB"}', 1)
+    s2 = s2.replace('if byte > 1024 and i < 5 then',
+                    'if byte >= 1024 and i < 5 then', 1)
+    if s2 != s:
+        path.write_text(s2)
         print("FIXED", path)
-    elif new_byte in s:
+    elif '{"B", "KiB", "MiB", "GiB", "TiB"}' in s and 'if byte >= 1024 and i < 5 then' in s:
         print("OK", path)
     else:
         errors.append(f"Unrecognized byte_format implementation: {path}")
