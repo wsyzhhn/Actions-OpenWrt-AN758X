@@ -682,8 +682,9 @@ jobs:
           echo "WANT_CHACHA=${OPT_CRYPTO_CHACHA}"   >> "$GITHUB_ENV"
           echo "WANT_EIP93=${OPT_CRYPTO_EIP93}"     >> "$GITHUB_ENV"
 
-      # 用 runner 预装的 Go/Rust 替代源码编译（prebuilt_host=true）。
-      # 必须在 defconfig 之前 —— 脚本写进 .config 的项要由 defconfig 展开。
+      # 用 runner 预装的 Go/BPF/Python 替代源码编译（prebuilt_host=true）。
+      # 此脚本可能写入 .config 的选项，必须在 defconfig 之前执行。
+      # Rust 工具链单独放在 defconfig 之后，需读取完整的目标 STAGING_DIR。
       # 全部软失败：ponwrt 不支持时只 warning，退回源码编译。
       - name: Prepare host toolchain (Go / BPF / Python)
         if: env.PREBUILT_HOST == 'true'
