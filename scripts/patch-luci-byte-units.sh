@@ -15,6 +15,7 @@ mapfile -d '' UTILS < <(find -L feeds package -type f -path '*/luci-lib-base/lua
 mapfile -d '' DOCS < <(find -L feeds package -type f -path '*/luci-lib-base/luasrc/util.luadoc' -print0 2>/dev/null | sort -z)
 mapfile -d '' WEBADMINS < <(find -L feeds package -type f -path '*/luci-compat/luasrc/tools/webadmin.lua' -print0 2>/dev/null | sort -z)
 mapfile -d '' DISKMAN < <(find -L feeds package -type f -path '*/luci-app-diskman/luasrc/model/diskman.lua' -print0 2>/dev/null | sort -z)
+mapfile -d '' CBIS < <(find -L feeds package -type f -path '*/luci-base/htdocs/luci-static/resources/cbi.js' -print0 2>/dev/null | sort -z)
 
 python3 - "${UTILS[@]}" --DOCS-- "${DOCS[@]}" --WEBADMINS-- "${WEBADMINS[@]}" --DISKMAN-- "${DISKMAN[@]}" <<'PY'
 import pathlib, sys
