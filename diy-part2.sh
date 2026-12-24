@@ -188,31 +188,33 @@ fi
 
 # ---------------------------------------------------------
 # 5.5. 兼容 PonWrt 内置 Rust 构建规则路径
-# pon_userspace/airoha-ponctl 上游 Makefile 仍引用旧的 packages feed 路径；
+# pon_userspace 中的 Rust 包仍引用旧的 packages feed 路径；
 # 当前 PonWrt 已将 rust-package.mk / rust-values.mk 移入源码树 include/。
-# 在 feeds 更新完成后、正式编译前修正引用，避免 rust-package.mk 缺失。
+# 必须在 feeds 更新完成后统一修正所有启用的 Airoha Rust 包，不能只修 ponctl，
+# 否则后续 airoha-pon-daemons 仍会在 include 旧路径时失败。
 # ---------------------------------------------------------
-PONCTL_MK="feeds/pon_userspace/airoha-ponctl/Makefile"
 OLD_RUST_INCLUDE='include $(TOPDIR)/feeds/packages/lang/rust/rust-package.mk'
 NEW_RUST_INCLUDE='include $(TOPDIR)/include/rust-package.mk'
-if [ -f "$PONCTL_MK" ]; then
-  if grep -Fq "$OLD_RUST_INCLUDE" "$PONCTL_MK"; then
-    [ -f include/rust-package.mk ] || {
-      echo "::error::airoha-ponctl 需要 Rust 构建规则，但 include/rust-package.mk 不存在"
-      exit 1
-    }
-    sed -i "s|$OLD_RUST_INCLUDE|$NEW_RUST_INCLUDE|" "$PONCTL_MK"
-    echo "✅ airoha-ponctl Rust include 路径已适配当前 PonWrt"
-  elif grep -Fq "$NEW_RUST_INCLUDE" "$PONCTL_MK"; then
-    echo "✅ airoha-ponctl Rust include 路径已是当前格式"
-  else
-    echo "::error::airoha-ponctl Makefile 的 Rust include 路径与预期不符，拒绝盲目修改"
+[ -f include/rust-package.mk ] || {
+  echo "::error::PonWrt 缺少 include/rust-package.mk，无法构建 Airoha Rust 包"
+  exit 1
+}
+for RUST_PKG in airoha-ponctl airoha-pon-daemons; do
+  RUST_MK="feeds/pon_userspace/$RUST_PKG/Makefile"
+  if [ ! -f "$RUST_MK" ]; then
+    echo "::error::未找到 $RUST_MK，拒绝漏掉 Airoha Rust 包适配"
     exit 1
   fi
-else
-  echo "::error::未找到 $PONCTL_MK，无法修复 airoha-ponctl Rust include"
-  exit 1
-fi
+  if grep -Fq "$OLD_RUST_INCLUDE" "$RUST_MK"; then
+    sed -i "s|$OLD_RUST_INCLUDE|$NEW_RUST_INCLUDE|" "$RUST_MK"
+    echo "✅ $RUST_PKG Rust include 路径已适配当前 PonWrt"
+  elif grep -Fq "$NEW_RUST_INCLUDE" "$RUST_MK"; then
+    echo "✅ $RUST_PKG Rust include 路径已是当前格式"
+  else
+    echo "::error::$RUST_PKG Makefile 的 Rust include 路径与预期不符，拒绝盲目修改"
+    exit 1
+  fi
+done
 
 # 6. LuCI 字节单位：SI (1000) 与 IEC (1024) 名称/换算严格对应
 PATCH_BYTE_UNITS="$(dirname "$0")/scripts/patch-luci-byte-units.sh"
