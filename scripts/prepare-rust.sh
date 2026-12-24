@@ -291,7 +291,7 @@ ci-print-staging-dir:
 	@echo '$(STAGING_DIR)'
 MAKE
 )
-TARGET_STAGING_DIR=$(printf '%s' "$TARGET_STAGING_DIR" | tr -d '\\r' | tail -1)
+TARGET_STAGING_DIR=$(printf '%s' "$TARGET_STAGING_DIR" | tail -1)
 case "$TARGET_STAGING_DIR" in
   "$PWD"/staging_dir/target-*)
     TB="$TARGET_STAGING_DIR/host/bin"
