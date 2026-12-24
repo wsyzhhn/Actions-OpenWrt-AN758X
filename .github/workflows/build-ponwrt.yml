@@ -685,7 +685,7 @@ jobs:
       # 用 runner 预装的 Go/BPF/Python 替代源码编译（prebuilt_host=true）。
       # 此脚本可能写入 .config 的选项，必须在 defconfig 之前执行。
       # Rust 工具链单独放在 defconfig 之后，需读取完整的目标 STAGING_DIR。
-      # 全部软失败：ponwrt 不支持时只 warning，退回源码编译。
+      # Go/BPF/Python 仍软失败；Rust 新布局准备失败则提前终止，避免编译阶段再报 127。
       - name: Prepare host toolchain (Go / BPF / Python)
         if: env.PREBUILT_HOST == 'true'
         continue-on-error: true
